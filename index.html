@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1f1f1">
+<meta name="description" content="Demo comercial de SimpleCatalog V1. Explora juguetes, relojes y variedades y arma tu pedido por WhatsApp.">
+<title>SMART STORE — SimpleCatalog V1</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./assets/icon-192.png">
+<link rel="stylesheet" href="./styles.css">
+<script src="./config.js" defer></script>
+<script src="./app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#catalogo">Ir al catálogo</a>
+<header id="inicio" class="masthead">
+  <div class="shell mast">
+    <a class="brand" href="#inicio" id="brand-link" aria-label="SMART STORE, inicio"><span class="brand-icon" data-icon="logo"></span><span><span id="brand-name">SMART STORE</span><span class="brand-period">.</span><small>SISTEMAS SIMPLES VE</small></span></a>
+    <a class="head-link" href="#catalogo">Catálogo</a>
+    <div class="head-actions"><span class="demo">Demo comercial</span><button type="button" class="round bag" data-cart aria-label="Abrir carrito"><span data-icon="bag"></span><span class="count" data-count hidden>0</span></button></div>
+  </div>
+</header>
+<main class="shell">
+  <section class="hero" aria-labelledby="hero-title">
+    <img id="hero-image" class="hero-photo" src="./assets/turbo.webp" alt="Camioneta todoterreno de juguete en negro y verde lima" fetchpriority="high" width="560" height="560">
+    <div class="hero-copy">
+      <p class="eyebrow"><span></span> JUGUETES, RELOJES Y VARIEDADES</p>
+      <h1 id="hero-title">Tu próxima<br>buena compra<span>.</span></h1>
+      <a class="cta" href="#catalogo">Explorar catálogo <span data-icon="arrow"></span></a>
+    </div>
+    <button class="hero-detail" id="hero-detail" type="button">Ver producto <span data-icon="diagonal"></span></button>
+  </section>
+  <section class="home-content" id="home-content" aria-label="Selecciones de la tienda">
+    <div id="quick-categories" class="filters home-filters" role="group" aria-label="Categorías de acceso rápido"></div>
+    <div class="home-shop"><form id="home-search" class="search" role="search"><span data-icon="search"></span><input type="search" placeholder="Buscar producto" aria-label="Buscar en inicio"><button class="visually-hidden" type="submit">Buscar en catálogo</button></form><button class="contact-btn" id="contact" type="button"><span data-icon="message"></span> WhatsApp</button></div>
+    <div class="shelves" id="shelves"></div>
+  </section>
+  <section id="catalogo" aria-labelledby="catalog-title" hidden>
+    <div class="section-head">
+      <h2 id="catalog-title">Catálogo<span>.</span></h2>
+      <label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="Buscar producto" aria-label="Buscar producto"></label>
+    </div>
+    <div id="filters" class="filters" role="group" aria-label="Categorías"></div>
+    <div class="catalog-meta"><span id="result-count" role="status"></span><button id="reset" class="text-button" type="button" hidden>Limpiar filtros</button><label class="sort"><span class="visually-hidden">Ordenar productos</span><select id="sort"><option value="featured">Destacados</option><option value="asc">Menor precio</option><option value="desc">Mayor precio</option></select></label></div>
+    <div id="products" class="products"></div>
+    <noscript>Activa JavaScript para explorar el catálogo y armar tu pedido.</noscript>
+  </section>
+</main>
+<footer class="shell footer"><strong>Sistemas Simples VE</strong><span id="commercial-info"></span><span id="socials"></span><span>SimpleCatalog V1 · Smart Store V02</span></footer>
+<nav class="dock" aria-label="Navegación principal">
+  <a href="#inicio" data-nav="inicio" aria-current="location"><span data-icon="home"></span>Inicio</a>
+  <a href="#catalogo" data-nav="catalogo"><span data-icon="grid"></span>Catálogo</a>
+  <a href="#buscar" data-nav="buscar"><span data-icon="search"></span>Buscar</a>
+  <button type="button" data-cart><span class="dock-icon"><span data-icon="bag"></span><span class="count" data-count hidden>0</span></span>Carrito</button>
+</nav>
+<dialog id="detail" class="modal" aria-labelledby="detail-title">
+  <div class="modal-head"><h2 id="detail-title">Producto</h2><button type="button" data-close class="round" aria-label="Cerrar producto"><span data-icon="close"></span></button></div>
+  <div id="detail-body" class="modal-body"></div>
+</dialog>
+<dialog id="cart" class="modal cart" aria-labelledby="cart-title">
+  <div class="modal-head"><h2 id="cart-title">Tu carrito</h2><button type="button" data-close class="round" aria-label="Cerrar carrito"><span data-icon="close"></span></button></div>
+  <div id="cart-items" class="modal-body"></div>
+  <div id="cart-footer" class="modal-foot" hidden>
+    <div class="cart-options"><button class="text-button" type="button" id="clear-cart">Vaciar carrito</button><button class="text-button" type="button" id="continue-shopping">Seguir comprando</button></div>
+    <div class="total"><span>Total</span><strong id="subtotal"></strong></div>
+    <button type="button" id="prepare" class="cta full">Preparar pedido por WhatsApp <span data-icon="message"></span></button>
+  </div>
+</dialog>
+<dialog id="order" class="modal" aria-labelledby="order-title">
+  <div class="modal-head"><h2 id="order-title">Pedido por WhatsApp</h2><button type="button" data-close class="round" aria-label="Cerrar resumen"><span data-icon="close"></span></button></div>
+  <div class="modal-body"><p id="order-note"></p><pre id="order-message" tabindex="0"></pre></div>
+  <div class="modal-foot order-foot"><a class="cta full" id="whatsapp" hidden target="_blank" rel="noopener noreferrer">Abrir WhatsApp <span data-icon="message"></span></a><button class="text-button" id="copy" type="button">Copiar pedido</button><span id="copy-status" role="status"></span></div>
+</dialog>
+<dialog id="contact-dialog" class="modal" aria-labelledby="contact-title">
+  <div class="modal-head"><h2 id="contact-title">WhatsApp de la tienda</h2><button type="button" data-close class="round" aria-label="Cerrar contacto"><span data-icon="close"></span></button></div>
+  <div class="modal-body"><p>El número comercial está pendiente. Puedes armar un pedido de prueba y copiar el mensaje desde el carrito.</p><a href="#catalogo" class="cta" id="contact-catalog">Explorar catálogo</a></div>
+</dialog>
+<div id="toast" class="toast" role="status"></div>
+<template id="product-template">
+  <article class="product">
+    <button type="button" class="photo"><img loading="lazy" width="560" height="560" alt=""><span class="product-open" data-icon="diagonal"></span></button>
+    <div class="product-info">
+      <div><p class="product-cat"></p><h3><button type="button" class="product-name"></button></h3><strong class="price"></strong><del class="previous" hidden></del></div>
+      <button type="button" class="round add" data-icon="plus"></button>
+    </div>
+  </article>
+</template>
+</body>
+</html>
