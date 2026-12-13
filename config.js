@@ -1,7 +1,7 @@
 const store = {
-  name: 'SMART STORE',
+  name: 'Tony77',
   logo: '',
-  whatsapp: '',
+  whatsapp: '584142633817',
   demo: true,
   featured: 'negra-contraste',
   heroImage: 'gorras/portada.webp',
