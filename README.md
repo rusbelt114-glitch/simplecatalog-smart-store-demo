@@ -1,6 +1,6 @@
 # SimpleCatalog V1 — Smart Store V02
 
-Catálogo de ocho modelos de gorras para la demostración de Sistemas Simples VE. Las fichas agrupan 36 fotografías del álbum comercial.
+Catálogo de ocho modelos de gorras para la demostración de Sistemas Simples VE. La sección Gorras muestra las 36 fotografías del álbum comercial en grupos por modelo, con un carrito por modelo.
 
 ## Ejecutar
 

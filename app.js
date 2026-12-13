@@ -128,7 +128,9 @@ function renderCatalog() {
   }
   const grid = $('#products');
   grid.replaceChildren();
-  $('#result-count').textContent = items.length + (items.length === 1 ? ' producto' : ' productos');
+  const photos = items.reduce((count, product) => count + gallerySources(product).length, 0);
+  $('#result-count').textContent = photos + (photos === 1 ? ' foto' : ' fotos') +
+    ' · ' + items.length + (items.length === 1 ? ' modelo' : ' modelos');
   $('#reset').hidden = category === 'Todos' && !query && sort.value === 'featured';
   document.querySelectorAll('.filter').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.category === category));
@@ -138,7 +140,45 @@ function renderCatalog() {
     return;
   }
 
-  items.forEach(product => grid.append(productCard(product, product === spot)));
+  items.forEach(product => grid.append(catalogGroup(product)));
+}
+
+function gallerySources(product) {
+  return product.gallery?.length ? product.gallery : [product.image];
+}
+
+function catalogGroup(product) {
+  const group = element('section', 'cap-model');
+  const title = element('h3', '', product.name);
+  title.id = 'modelo-' + product.id;
+  group.setAttribute('aria-labelledby', title.id);
+  const heading = element('div', 'cap-model-heading');
+  const summary = element('div');
+  summary.append(title, element('p', 'cap-model-price', productPrice(product)));
+  const addButton = element('button', 'round add');
+  addButton.type = 'button';
+  addButton.dataset.icon = 'plus';
+  addButton.setAttribute('aria-label', 'Agregar ' + product.name);
+  addButton.addEventListener('click', () => add(product, 1));
+  heading.append(summary, addButton);
+  drawIcons(heading);
+
+  const photos = element('div', 'cap-model-photos');
+  for (const [index, source] of gallerySources(product).entries()) {
+    const preview = element('button', 'cap-photo');
+    preview.type = 'button';
+    preview.setAttribute('aria-label', 'Ver foto ' + (index + 1) + ' de ' + product.name);
+    const image = element('img');
+    image.src = './assets/' + source;
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    preview.append(image);
+    preview.addEventListener('click', () => openProduct(product, index));
+    photos.append(preview);
+  }
+  group.append(heading, photos);
+  return group;
 }
 
 function productCard(product, spotlight = false) {
@@ -219,9 +259,9 @@ function stepper(initial, name, onChange) {
   return control;
 }
 
-function openProduct(product) {
+function openProduct(product, selectedPhoto = 0) {
   const image = element('img', 'detail-image');
-  image.src = imagePath(product);
+  image.src = './assets/' + gallerySources(product)[selectedPhoto];
   image.alt = product.name;
   const actions = element('div', 'detail-action');
   const addButton = element('button', 'cta', 'Agregar al carrito');
@@ -238,7 +278,7 @@ function openProduct(product) {
     thumb.alt = '';
     thumbnail.type = 'button';
     thumbnail.setAttribute('aria-label', 'Ver imagen ' + (index + 1));
-    thumbnail.setAttribute('aria-pressed', String(index === 0));
+    thumbnail.setAttribute('aria-pressed', String(index === selectedPhoto));
     thumbnail.append(thumb);
     thumbnail.addEventListener('click', () => {
       image.src = thumb.src;

@@ -205,3 +205,14 @@ svg{width:20px;height:20px;display:block}
 .product-info .price{white-space:normal}
 .shelf-track{align-items:start}
 .shelf-track .product--spotlight .photo img{height:auto}
+
+#products{grid-template-columns:minmax(0,1fr);gap:20px}
+.cap-model{min-width:0;padding:12px;background:var(--white);border-radius:13px}
+.cap-model-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.cap-model-heading h3{font:700 clamp(17px,4.5vw,24px)/1.1 var(--title);letter-spacing:-.045em;margin:0}
+.cap-model-price{font-size:13px;color:var(--muted);margin:4px 0 0;font-weight:700}
+.cap-model-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cap-photo{width:100%;min-width:0;background:#e2e4e0;display:block;padding:0;border-radius:7px;overflow:hidden}
+.cap-photo img{width:100%;aspect-ratio:1;object-fit:contain}
+@media(min-width:650px){.cap-model{padding:16px}.cap-model-photos{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}}
+@media(min-width:1000px){.cap-model-photos{grid-template-columns:repeat(6,minmax(0,1fr))}}
