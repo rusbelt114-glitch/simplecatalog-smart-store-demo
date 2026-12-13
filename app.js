@@ -36,6 +36,10 @@ function element(tag, className = '', content = '') {
 
 const format = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const price = cents => (store.currency === 'USD' ? '$' : store.currency + ' ') + format.format(cents / 100);
+const hasPrice = product => Number.isInteger(product.cents) && product.cents >= 0;
+const productPrice = (product, quantity = 1) => hasPrice(product)
+  ? price(product.cents * quantity)
+  : 'Consultar precio';
 const storageKey = 'simplecatalog-v1.cart';
 const maxQty = 99;
 
@@ -112,9 +116,12 @@ function renderCatalog() {
     (category === 'Todos' || product.category === category) &&
     normalize(product.name + ' ' + product.category + ' ' + product.description).includes(query));
   const spot = sort.value === 'featured' && category === 'Todos' && !query
-    ? items.find(product => product.id === 'urban') : null;
-  if (sort.value === 'asc') items.sort((a, b) => a.cents - b.cents);
-  if (sort.value === 'desc') items.sort((a, b) => b.cents - a.cents);
+    ? items.find(product => product.id === store.featured) : null;
+  if (sort.value !== 'featured') {
+    const direction = sort.value === 'asc' ? 1 : -1;
+    items.sort((a, b) => Number(hasPrice(b)) - Number(hasPrice(a)) ||
+      (hasPrice(a) && hasPrice(b) ? direction * (a.cents - b.cents) : 0));
+  }
   if (spot) {
     items.splice(items.indexOf(spot), 1);
     items.unshift(spot);
@@ -147,8 +154,8 @@ function productCard(product, spotlight = false) {
   name.textContent = product.name;
   name.addEventListener('click', () => openProduct(product));
   card.querySelector('.product-cat').textContent = product.category;
-  card.querySelector('.price').textContent = price(product.cents);
-  if (product.previousCents > product.cents) {
+  card.querySelector('.price').textContent = productPrice(product);
+  if (hasPrice(product) && product.previousCents > product.cents) {
     const previous = card.querySelector('.previous');
     previous.hidden = false;
     previous.textContent = price(product.previousCents);
@@ -164,9 +171,9 @@ function productCard(product, spotlight = false) {
 function renderShelves() {
   const items = [...products.values()];
   const shelves = [
-    ['Destacados', ['urban', store.featured, 'bottle', 'blocks'].map(id => products.get(id)).filter(Boolean)],
+    ['Destacados', [...items.filter(product => product.id === store.featured), ...items.filter(product => product.id !== store.featured)].slice(0, 5)],
     ['Novedades', items.filter(product => product.new)],
-    [store.demo ? 'Ofertas de demostración' : 'Ofertas', items.filter(product => product.previousCents > product.cents)]
+    [store.demo ? 'Ofertas de demostración' : 'Ofertas', items.filter(product => hasPrice(product) && product.previousCents > product.cents)]
   ];
   for (const [title, selection] of shelves) {
     if (!selection.length) continue;
@@ -250,20 +257,28 @@ function openProduct(product) {
       related.append(choice);
     }
   }
-  $('#detail-body').replaceChildren(image, gallery, element('strong', 'detail-price', price(product.cents)),
+  $('#detail-body').replaceChildren(image, gallery, element('strong', 'detail-price', productPrice(product)),
     element('p', '', product.description), actions, related);
   if (!detailDialog.open) detailDialog.showModal();
   detailDialog.scrollTop = 0;
   detailDialog.querySelector('[data-close]').focus();
 }
 
-const subtotalCents = () => [...cart].reduce((sum, [id, qty]) => sum + qty * products.get(id).cents, 0);
+function totalPrice(withCurrency = false) {
+  let total = 0;
+  for (const [id, quantity] of cart) {
+    const product = products.get(id);
+    if (!hasPrice(product)) return 'Por confirmar';
+    total += product.cents * quantity;
+  }
+  return price(total) + (withCurrency ? ' ' + store.currency : '');
+}
 
 function renderCart() {
   const list = $('#cart-items');
   list.replaceChildren();
   $('#cart-footer').hidden = !cart.size;
-  $('#subtotal').textContent = price(subtotalCents());
+  $('#subtotal').textContent = totalPrice();
   if (!cart.size) {
     const link = element('a', 'cta', 'Explorar catálogo');
     link.href = '#catalogo';
@@ -280,7 +295,7 @@ function renderCart() {
     image.src = imagePath(product);
     const info = element('div');
     const heading = element('div', 'line-heading');
-    const lineTotal = element('span', '', price(product.cents * qty));
+    const lineTotal = element('span', '', productPrice(product, qty));
     heading.append(element('strong', '', product.name), lineTotal);
     const controls = element('div', 'line-controls');
     const remove = element('button', 'text-button', 'Quitar');
@@ -295,8 +310,8 @@ function renderCart() {
     controls.append(stepper(qty, product.name, value => {
       cart.set(id, value);
       saveCart();
-      lineTotal.textContent = price(product.cents * value);
-      $('#subtotal').textContent = price(subtotalCents());
+      lineTotal.textContent = productPrice(product, value);
+      $('#subtotal').textContent = totalPrice();
     }), remove);
     info.append(heading, controls);
     line.append(image, info);
@@ -313,7 +328,7 @@ function prepareOrder() {
   const message = [
     ...(store.demo ? ['Pedido de demostración', ''] : []),
     'Hola, me gustaría consultar este pedido en ' + store.name + '.', '',
-    'PEDIDO WEB', ...lines, '', 'TOTAL: ' + price(subtotalCents()) + ' ' + store.currency,
+    'PEDIDO WEB', ...lines, '', 'TOTAL: ' + totalPrice(true),
     '', '¿Me confirman disponibilidad, formas de pago y opciones de entrega?', 'Gracias.'
   ].join('\n');
   $('#order-message').textContent = message;
@@ -479,12 +494,13 @@ async function init() {
   const featured = products.get(store.featured) || [...products.values()][0];
   if (featured) {
     const heroImage = $('#hero-image');
-    heroImage.src = imagePath(featured);
+    heroImage.src = store.heroImage ? './assets/' + store.heroImage : imagePath(featured);
     heroImage.alt = featured.name;
     $('#hero-detail').addEventListener('click', () => openProduct(featured));
   } else {
     $('#hero-detail').hidden = true;
   }
+  $('#sort').disabled = ![...products.values()].some(hasPrice);
   cart = readCart();
   updateCount();
   renderShelves();

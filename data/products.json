@@ -1,189 +1,118 @@
 [
   {
-    "id": "turbo",
-    "name": "Todoterreno Turbo RC",
-    "category": "Juguetes",
-    "cents": 2490,
-    "image": "turbo.webp",
-    "description": "Camioneta a control remoto con neumáticos de gran tamaño y acabado negro con detalles verde lima.",
+    "id": "negra-contraste",
+    "name": "Gorra negra con visera bicolor",
+    "category": "Gorras",
+    "cents": null,
+    "image": "gorras/36.webp",
+    "description": "Bordado blanco y visera negra con panel blanco.",
     "gallery": [
-      "turbo.webp",
-      "turbo-detalle.webp"
+      "gorras/36.webp",
+      "gorras/32.webp",
+      "gorras/15.webp",
+      "gorras/19.webp",
+      "gorras/07.webp",
+      "gorras/01.webp"
     ]
   },
   {
-    "id": "urban",
-    "name": "Reloj Urban Steel",
-    "category": "Relojes",
-    "cents": 1990,
-    "image": "urban.webp",
-    "description": "Reloj analógico de esfera oscura, caja metálica y pulsera de acero plateado."
+    "id": "menta-lila",
+    "name": "Gorra 23 menta y lila",
+    "category": "Gorras",
+    "cents": null,
+    "image": "gorras/31.webp",
+    "description": "Paneles verde menta y lila con número 23 bordado al frente.",
+    "gallery": [
+      "gorras/31.webp",
+      "gorras/02.webp",
+      "gorras/27.webp",
+      "gorras/03.webp"
+    ]
   },
   {
-    "id": "bottle",
-    "name": "Botella térmica Trail",
-    "category": "Variedades",
-    "cents": 1250,
-    "image": "bottle.webp",
-    "description": "Botella térmica color verde salvia con tapa de rosca y asa de transporte."
+    "id": "celeste-crema",
+    "name": "Gorra crema y celeste con bordado",
+    "category": "Gorras",
+    "cents": null,
+    "image": "gorras/22.webp",
+    "description": "Frente crema con bordado celeste y visera celeste.",
+    "gallery": [
+      "gorras/22.webp",
+      "gorras/18.webp",
+      "gorras/21.webp",
+      "gorras/04.webp",
+      "gorras/20.webp"
+    ]
   },
   {
-    "id": "blocks",
-    "name": "Bloques de construcción",
-    "category": "Juguetes",
-    "cents": 990,
-    "image": "blocks.webp",
-    "description": "Piezas encajables de colores para armar figuras y practicar la coordinación."
+    "id": "crema-negra",
+    "name": "Gorra crema con visera negra",
+    "category": "Gorras",
+    "cents": null,
+    "image": "gorras/08.webp",
+    "description": "Frente crema, escudo bordado y visera negra.",
+    "gallery": [
+      "gorras/08.webp",
+      "gorras/13.webp",
+      "gorras/33.webp",
+      "gorras/06.webp"
+    ]
   },
   {
-    "id": "pulse",
-    "name": "Reloj digital Pulse",
-    "category": "Relojes",
-    "cents": 1490,
-    "image": "pulse.webp",
-    "description": "Reloj digital negro con pantalla de lectura rápida y correa de estilo deportivo.",
-    "previousCents": 1890
+    "id": "crema-azul",
+    "name": "Gorra crema y azul con óvalo bordado",
+    "category": "Gorras",
+    "cents": null,
+    "image": "gorras/12.webp",
+    "description": "Frente crema con óvalo azul bordado y visera azul.",
+    "gallery": [
+      "gorras/12.webp",
+      "gorras/29.webp",
+      "gorras/14.webp",
+      "gorras/05.webp"
+    ]
   },
   {
-    "id": "lamp",
-    "name": "Lámpara portátil Orbit",
-    "category": "Variedades",
-    "cents": 1690,
-    "image": "lamp.webp",
-    "description": "Lámpara de mesa recargable, con acabado crema y luz cálida.",
-    "new": true
+    "id": "crema-floral",
+    "name": "Gorra crema con bordado floral",
+    "category": "Gorras",
+    "cents": null,
+    "image": "gorras/10.webp",
+    "description": "Corona y visera color crema con detalles florales bordados.",
+    "gallery": [
+      "gorras/10.webp",
+      "gorras/24.webp",
+      "gorras/25.webp",
+      "gorras/26.webp"
+    ]
   },
   {
-    "id": "bear",
-    "name": "Oso de peluche Nube",
-    "category": "Juguetes",
-    "cents": 1150,
-    "image": "bear.webp",
-    "description": "Peluche color miel de acabado suave, con orejas redondeadas.",
-    "new": true
+    "id": "menta-rosa",
+    "name": "Gorra menta y rosa",
+    "category": "Gorras",
+    "cents": null,
+    "image": "gorras/11.webp",
+    "description": "Paneles verde menta y rosa con letras rosas bordadas al frente.",
+    "gallery": [
+      "gorras/11.webp",
+      "gorras/30.webp",
+      "gorras/16.webp",
+      "gorras/23.webp",
+      "gorras/34.webp"
+    ]
   },
   {
-    "id": "dino",
-    "name": "Dinosaurio Azul",
-    "category": "Juguetes",
-    "cents": 850,
-    "image": "dino.webp",
-    "description": "Figura de dinosaurio azul con textura y patas anchas."
-  },
-  {
-    "id": "rings",
-    "name": "Torre de aros de madera",
-    "category": "Juguetes",
-    "cents": 1390,
-    "image": "rings.webp",
-    "description": "Aros apilables de colores sobre una base de madera."
-  },
-  {
-    "id": "racer",
-    "name": "Carro de carreras Rojo",
-    "category": "Juguetes",
-    "cents": 790,
-    "image": "racer.webp",
-    "description": "Carro de juguete rojo con ruedas libres y carrocería baja.",
-    "previousCents": 1190
-  },
-  {
-    "id": "classic",
-    "name": "Reloj Classic Cuero",
-    "category": "Relojes",
-    "cents": 2290,
-    "image": "classic.webp",
-    "description": "Reloj analógico con esfera clara y correa marrón."
-  },
-  {
-    "id": "rose",
-    "name": "Reloj Rose",
-    "category": "Relojes",
-    "cents": 2190,
-    "image": "rose.webp",
-    "description": "Reloj analógico color oro rosa, con correa crema."
-  },
-  {
-    "id": "smart",
-    "name": "Reloj inteligente Axis",
-    "category": "Relojes",
-    "cents": 2990,
-    "image": "smart.webp",
-    "description": "Reloj digital con caja rectangular negra y correa deportiva."
-  },
-  {
-    "id": "buds",
-    "name": "Audífonos inalámbricos Air",
-    "category": "Tecnología",
-    "cents": 1890,
-    "image": "buds.webp",
-    "description": "Audífonos blancos de formato compacto con estuche de carga.",
-    "new": true
-  },
-  {
-    "id": "speaker",
-    "name": "Parlante Bluetooth Beat",
-    "category": "Tecnología",
-    "cents": 2390,
-    "image": "speaker.webp",
-    "description": "Parlante cilíndrico con malla negra y botones superiores."
-  },
-  {
-    "id": "stand",
-    "name": "Soporte plegable Flex",
-    "category": "Tecnología",
-    "cents": 850,
-    "image": "stand.webp",
-    "description": "Soporte de escritorio plegable para montar el teléfono en vertical u horizontal."
-  },
-  {
-    "id": "bag",
-    "name": "Bolso cruzado City",
-    "category": "Accesorios",
-    "cents": 1550,
-    "image": "bag.webp",
-    "description": "Bolso negro compacto con cremallera y correa regulable.",
-    "previousCents": 1950
-  },
-  {
-    "id": "shades",
-    "name": "Gafas de sol Sombra",
-    "category": "Accesorios",
-    "cents": 990,
-    "image": "shades.webp",
-    "description": "Montura negra mate con lentes oscuros y patillas anchas."
-  },
-  {
-    "id": "pouch",
-    "name": "Estuche de lona Arena",
-    "category": "Accesorios",
-    "cents": 690,
-    "image": "pouch.webp",
-    "description": "Estuche de lona beige con cierre para llevar objetos pequeños."
-  },
-  {
-    "id": "notebook",
-    "name": "Libreta y bolígrafo Línea",
-    "category": "Regalos",
-    "cents": 1090,
-    "image": "notebook.webp",
-    "description": "Libreta de tapa clara y bolígrafo en tonos neutros.",
-    "new": true
-  },
-  {
-    "id": "cup",
-    "name": "Vaso reutilizable Ruta",
-    "category": "Variedades",
-    "cents": 1190,
-    "image": "cup.webp",
-    "description": "Vaso de viaje bicolor con tapa y manga de agarre."
-  },
-  {
-    "id": "gift",
-    "name": "Caja de regalo Oliva",
-    "category": "Regalos",
-    "cents": 650,
-    "image": "gift.webp",
-    "description": "Caja rígida verde con cinta beige y tapa superior."
+    "id": "turquesa-naranja",
+    "name": "Gorra turquesa y naranja",
+    "category": "Gorras",
+    "cents": null,
+    "image": "gorras/28.webp",
+    "description": "Paneles turquesa y naranja con bordado frontal en contraste.",
+    "gallery": [
+      "gorras/28.webp",
+      "gorras/35.webp",
+      "gorras/09.webp",
+      "gorras/17.webp"
+    ]
   }
 ]

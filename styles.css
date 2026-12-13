@@ -189,3 +189,19 @@ svg{width:20px;height:20px;display:block}
 @media(prefers-reduced-motion:no-preference){.hero:not([hidden]),#catalogo:not([hidden]){animation:view-in .18s ease-out}}
 .shelves{grid-template-columns:minmax(0,1fr)}
 .shelf{min-width:0}
+
+/* Keep the brim and embroidery visible in photos of different proportions. */
+.products .photo img,.shelf-track .photo img,.detail-image{object-fit:contain;background:#e2e4e0}
+.products .photo img,.shelf-track .photo img{aspect-ratio:1.05;height:auto}
+.gallery{overflow-x:auto;padding:3px;scrollbar-width:thin}
+.thumbnail{flex:0 0 49px;width:49px;height:49px}
+.thumbnail img{width:100%;height:100%;object-fit:cover}
+.line-heading span{font-size:13px}
+.sort:has(select:disabled){display:none}
+.hero-photo{top:25%;right:0;width:100%;height:75%;object-fit:cover;object-position:center 52%}
+.product--spotlight .product-info{align-self:center}
+@media(min-width:560px){.hero-photo{top:0;right:0;bottom:0;width:65%;height:100%}}
+.product-info > div{min-width:0}
+.product-info .price{white-space:normal}
+.shelf-track{align-items:start}
+.shelf-track .product--spotlight .photo img{height:auto}
