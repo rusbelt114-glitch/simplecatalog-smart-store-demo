@@ -222,3 +222,5 @@ svg{width:20px;height:20px;display:block}
 #payment-qr{width:180px;height:auto;margin:8px auto}
 .stock-note{display:block;font-weight:700;color:var(--muted);margin-top:3px}
 .add:disabled,.cta:disabled{opacity:.5;cursor:not-allowed}
+
+#catalog-status{max-width:1100px;margin:12px auto;padding:10px 16px;background:#eff4d7;color:#202020;border-radius:8px}

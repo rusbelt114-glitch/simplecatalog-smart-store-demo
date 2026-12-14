@@ -4,6 +4,7 @@ const $ = selector => document.querySelector(selector);
 const products = new Map();
 const imageRequests = new Map();
 const imageVersions = new WeakMap();
+const catalogCacheKey = 'tony77.catalog.snapshot.v1';
 let payment = {};
 let orderSignature = '';
 let orderReference = '';
@@ -597,7 +598,23 @@ async function loadLiveCatalog() {
   if (!response.ok) throw new Error('No se pudo cargar el catálogo.');
   const data = await response.json();
   if (!Array.isArray(data.products)) throw new Error('Catálogo inválido.');
+  try {
+    localStorage.setItem(catalogCacheKey, JSON.stringify({
+      endpoint: store.catalogEndpoint, products: data.products
+    }));
+  } catch {
+    // The live catalog works even when local storage is unavailable.
+  }
   return data;
+}
+
+function lastCatalog() {
+  try {
+    const data = JSON.parse(localStorage.getItem(catalogCacheKey) || 'null');
+    return data?.endpoint === store.catalogEndpoint && Array.isArray(data.products) ? data.products : null;
+  } catch {
+    return null;
+  }
 }
 
 async function init() {
@@ -626,16 +643,26 @@ async function init() {
   updateNav();
   try {
     if (store.catalogEndpoint) {
-      const live = await loadLiveCatalog();
-      payment = live.payment || {};
-      for (const product of live.products) products.set(product.id, product);
+      let current;
+      try {
+        const live = await loadLiveCatalog();
+        payment = live.payment || {};
+        current = live.products;
+      } catch (error) {
+        current = lastCatalog();
+        if (!current) throw error;
+        $('#catalog-status').textContent = 'Estás viendo la última copia del catálogo. El carrito verificará precios y existencias al preparar el pedido.';
+        $('#catalog-status').hidden = false;
+      }
+      for (const product of current) products.set(product.id, product);
     } else {
       const response = await fetch('./data/products.json', { cache: 'no-cache' });
       if (!response.ok) throw new Error('No se pudo cargar el catálogo.');
       for (const product of await response.json()) products.set(product.id, product);
     }
   } catch {
-    $('#products').append(element('p', 'empty', 'No pudimos cargar el catálogo. Recarga para volver a intentarlo.'));
+    $('#catalog-status').textContent = 'No pudimos cargar el catálogo. Recarga para volver a intentarlo.';
+    $('#catalog-status').hidden = false;
     return;
   }
   const featured = products.get(store.featured) || [...products.values()][0];

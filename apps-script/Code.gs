@@ -1,8 +1,10 @@
-const PRODUCT_COLUMNS = ['ID', 'Nombre', 'Descripción', 'Precio (centavos USD)', 'Estado', 'Fotos (URLs)'];
+const PRODUCT_COLUMNS = ['ID', 'Nombre', 'Descripción', 'Precio (USD)', 'Estado', 'Fotos (URLs)', 'Existencia actual'];
 const STOCK_COLUMNS = ['Referencia', 'Tipo', 'Producto', 'Variación', 'Fecha', 'Operador', 'Precio unitario (centavos USD)'];
 const STATES = ['Disponible', 'Agotada', 'Oculta'];
 const PAYMENT_FIELDS = ['banco', 'telefono', 'documento', 'titular', 'transferencia', 'qr'];
 const IMAGE_LIMIT = 700000;
+const PUBLIC_CACHE = 'publicCatalogV2';
+const PUBLIC_TTL_SECONDS = 30;
 const SHOP_ASSETS = 'https://rusbelt114-glitch.github.io/simplecatalog-smart-store-demo/assets/';
 
 function props_() {
@@ -20,12 +22,15 @@ function rows_(sheet) {
   return count > 0 ? sheet.getRange(2, 1, count, sheet.getLastColumn()).getValues() : [];
 }
 
-function locked_(action) {
+function locked_(action, changed = false) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
     const result = action();
-    SpreadsheetApp.flush();
+    if (changed) {
+      SpreadsheetApp.flush();
+      CacheService.getScriptCache().remove(PUBLIC_CACHE);
+    }
     return result;
   } finally {
     lock.releaseLock();
@@ -40,11 +45,12 @@ function stock_(movements) {
 
 function products_() {
   const quantities = stock_(rows_(sheet_('Movimientos')));
-  return rows_(sheet_('Productos')).map(([id, name, description, cents, state, urls]) => {
+  return rows_(sheet_('Productos')).map(([id, name, description, usd, state, urls]) => {
     const gallery = String(urls).split('\n').filter(Boolean);
+    const cents = typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 && usd <= 1000000 ? Math.round(usd * 100) : null;
     return {
       id, name, description, category: 'Gorras',
-      cents: cents === '' ? null : Number(cents),
+      cents,
       state, stock: quantities.has(id) ? quantities.get(id) : null,
       image: gallery[0] || '', gallery
     };
@@ -56,7 +62,24 @@ function payment_() {
 }
 
 function publicProducts_() {
-  return products_().filter(product => product.state !== 'Oculta');
+  return products_().filter(product => product.state === 'Disponible' || product.state === 'Agotada');
+}
+
+function publicSnapshot_() {
+  const cache = CacheService.getScriptCache();
+  const cached = cache.get(PUBLIC_CACHE);
+  if (cached) return JSON.parse(cached);
+  return locked_(() => {
+    const recent = cache.get(PUBLIC_CACHE);
+    if (recent) return JSON.parse(recent);
+    const source = payment_();
+    const payment = Object.fromEntries(PAYMENT_FIELDS.filter(key => typeof source[key] === 'string')
+      .map(key => [key, source[key]]));
+    const payload = { products: publicProducts_(), payment };
+    const serialized = JSON.stringify(payload);
+    if (Utilities.newBlob(serialized).getBytes().length < 90000) cache.put(PUBLIC_CACHE, serialized, PUBLIC_TTL_SECONDS);
+    return payload;
+  });
 }
 
 function doGet(event) {
@@ -66,14 +89,15 @@ function doGet(event) {
       .addMetaTag('viewport', 'width=device-width, initial-scale=1');
   }
   try {
+    const snapshot = publicSnapshot_();
     if (params.image) {
-      const allowed = publicProducts_().flatMap(product => product.gallery).concat(payment_().qr || []);
+      const allowed = snapshot.products.flatMap(product => product.gallery).concat(snapshot.payment.qr || []);
       const url = ScriptApp.getService().getUrl() + '?image=' + params.image;
       if (!/^[\w-]{10,100}$/.test(params.image) || !allowed.includes(url)) return json_({ error: 'Imagen no disponible.' });
       const blob = catalogPhoto_(params.image).getBlob();
       return json_({ mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
     }
-    return json_({ products: publicProducts_(), payment: payment_() });
+    return json_(snapshot);
   } catch (error) {
     console.error(error.message);
     return json_({ error: 'Catálogo temporalmente no disponible.' });
@@ -183,7 +207,7 @@ function saveProduct(session, input) {
   requireAdmin_(session);
   const name = text_(input.name, 100);
   const description = text_(input.description, 600);
-  const price = input.cents === null ? '' : integer_(input.cents, 0, 100000000);
+  const price = input.cents === null ? '' : integer_(input.cents, 0, 100000000) / 100;
   if (!name || !STATES.includes(input.state) || !Array.isArray(input.gallery) ||
       !input.gallery.length || input.gallery.length > 15) throw new Error('Revisa el nombre, el estado y las fotos.');
   const urls = [...new Set(input.gallery.map(photoUrl_))];
@@ -193,10 +217,13 @@ function saveProduct(session, input) {
     const index = existing.findIndex(row => row[0] === input.id);
     if (input.id && index < 0) throw new Error('El producto ya no existe.');
     const id = input.id || 'gorra-' + Utilities.getUuid().slice(0, 12);
-    sheet.getRange(index < 0 ? sheet.getLastRow() + 1 : index + 2, 1, 1, PRODUCT_COLUMNS.length)
-      .setValues([[id, sheetText_(name), sheetText_(description), price, input.state, urls.join('\n')]]);
+    const row = index < 0 ? sheet.getLastRow() + 1 : index + 2;
+    const formula = '=IF(COUNTIF(Movimientos!C:C,A' + row + ')=0,"",SUMIF(Movimientos!C:C,A' + row + ',Movimientos!D:D))';
+    sheet.getRange(row, 1, 1, PRODUCT_COLUMNS.length)
+      .setValues([[id, sheetText_(name), sheetText_(description), price, input.state, urls.join('\n'), formula]]);
+    sheet.getRange(row, 4).setNumberFormat('"$"0.00');
     return id;
-  });
+  }, true);
 }
 
 function savePayment(session, input) {
@@ -206,7 +233,7 @@ function savePayment(session, input) {
     const value = text_(input[field] || '', field === 'transferencia' ? 600 : 450);
     if (value) values[field] = field === 'qr' ? photoUrl_(value) : value;
   });
-  props_().setProperty('PAYMENT', JSON.stringify(values));
+  locked_(() => props_().setProperty('PAYMENT', JSON.stringify(values)), true);
 }
 
 function movement_(reference, type, product, quantity, operator) {
@@ -225,7 +252,7 @@ function replenish(session, id, quantity, reference) {
     sheet.getRange(sheet.getLastRow() + 1, 1, 1, STOCK_COLUMNS.length)
       .setValues([movement_(reference, 'Reposición', product, quantity, operator)]);
     return (product.stock ?? 0) + quantity;
-  });
+  }, true);
 }
 
 function confirmSale(session, input) {
@@ -252,33 +279,43 @@ function confirmSale(session, input) {
     });
     sheet.getRange(sheet.getLastRow() + 1, 1, changes.length, STOCK_COLUMNS.length).setValues(changes);
     return { duplicate: false };
-  });
+  }, true);
 }
 
 function initializeTony77_() {
   const settings = props_();
-  if (!settings.getProperty('SHEET_ID')) {
-    const book = SpreadsheetApp.create('Tony77 — Catálogo e inventario');
-    const products = book.getSheets()[0].setName('Productos');
-    products.appendRow(PRODUCT_COLUMNS);
-    const items = initialCatalog_().map(item => [
-      item.id, sheetText_(item.name), sheetText_(item.description), item.cents ?? '', 'Disponible',
-      (item.gallery || [item.image]).map(photo => SHOP_ASSETS + photo).join('\n')
-    ]);
-    products.getRange(2, 1, items.length, PRODUCT_COLUMNS.length).setValues(items);
-    book.insertSheet('Movimientos').appendRow(STOCK_COLUMNS);
-    book.getSheets().forEach(sheet => sheet.setFrozenRows(1));
-    settings.setProperty('SHEET_ID', book.getId());
-    console.log(book.getUrl());
+  const keys = ['SHEET_ID', 'FOLDER_ID', 'BACKUP_FOLDER_ID'];
+  const resources = Object.fromEntries(keys.map(key => [key, settings.getProperty(key)]));
+  if (keys.some(key => !resources[key])) {
+    throw new Error('Indica SHEET_ID, FOLDER_ID y BACKUP_FOLDER_ID en Propiedades del script.');
   }
-  if (!settings.getProperty('FOLDER_ID')) {
-    settings.setProperty('FOLDER_ID', DriveApp.createFolder('Tony77 — Fotos de productos').getId());
+  const headers = (name, count) => sheet_(name).getRange(1, 1, 1, count).getValues()[0].join('|');
+  if (headers('Productos', PRODUCT_COLUMNS.length) !== PRODUCT_COLUMNS.join('|') ||
+      headers('Movimientos', STOCK_COLUMNS.length) !== STOCK_COLUMNS.join('|')) {
+    throw new Error('Revisa la estructura de Productos y Movimientos en la hoja de Tony77.');
   }
+  DriveApp.getFolderById(resources.FOLDER_ID).getName();
+  DriveApp.getFolderById(resources.BACKUP_FOLDER_ID).getName();
   if (!settings.getProperty('ADMIN_propietario')) {
     const secret = token_();
     settings.setProperty('ADMIN_propietario', digest_(secret));
-    console.log('Acceso inicial de propietario: ' + secret);
+    console.log('Clave inicial de propietario, para entrega privada: ' + secret);
   }
+  if (!ScriptApp.getProjectTriggers().some(trigger => trigger.getHandlerFunction() === 'backupTony77_')) {
+    ScriptApp.newTrigger('backupTony77_').timeBased().atHour(3).everyDays(1).create();
+  }
+}
+
+function backupTony77_() {
+  const settings = props_();
+  const folder = DriveApp.getFolderById(settings.getProperty('BACKUP_FOLDER_ID'));
+  const date = Utilities.formatDate(new Date(), 'America/Caracas', 'yyyy-MM-dd');
+  const name = 'Tony77 — Respaldo diario — ' + date;
+  locked_(() => {
+    if (!folder.getFilesByName(name).hasNext()) {
+      DriveApp.getFileById(settings.getProperty('SHEET_ID')).makeCopy(name, folder);
+    }
+  });
 }
 
 function provisionOperator_() {

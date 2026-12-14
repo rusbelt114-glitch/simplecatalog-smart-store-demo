@@ -1,4 +1,4 @@
-const version = 'simplecatalog-v1-20261214-1';
+const version = 'simplecatalog-v1-20261214-2';
 const essential = ['./', './index.html', './styles.css', './config.js', './app.js', './data/products.json'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(version).then(cache => cache.addAll(essential)).then(() => self.skipWaiting()));
