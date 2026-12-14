@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<title>Tony77 · Administración</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#202020;color:#fff;--lime:#c5ed32}
+*{box-sizing:border-box}body{margin:0 auto;max-width:780px;padding:20px}h1,h2,p{margin:0 0 12px}
+fieldset,section{border:1px solid #555;border-radius:10px;margin:0 0 14px;padding:14px}label{display:grid;gap:5px;margin:8px 0}
+input,textarea,select,button{font:inherit;border-radius:6px;padding:9px 12px;min-height:44px}
+input,textarea,select{color:#fff;background:#303030;border:1px solid #777;width:100%}
+button{border:0;color:#151515;background:var(--lime);font-weight:700;cursor:pointer}button.secondary{background:#444;color:#fff}
+button:disabled{opacity:.45;cursor:wait}.flex{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.record{display:flex;justify-content:space-between;gap:8px;align-items:center;border-top:1px solid #555;padding:10px 0}
+small{display:block;color:#ddd}.error{color:#ffacac}.ok{color:var(--lime)}[hidden]{display:none!important}
+#status{min-height:1.4em;white-space:pre-line}textarea{resize:vertical}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+</style>
+</head>
+<body>
+<h1>Tony77 · Panel privado</h1>
+<p id="status" role="status"></p>
+<form id="login"><fieldset><legend>Acceso</legend>
+<label>Usuario <input name="user" autocomplete="username" required></label>
+<label>Clave de acceso <input name="key" type="password" autocomplete="current-password" required></label>
+<button>Entrar</button></fieldset></form>
+<main id="admin" hidden>
+<div class="flex"><button id="new" type="button">Agregar producto</button><button id="logout" type="button" class="secondary">Cerrar sesión</button></div>
+<section><h2>Catálogo e inventario</h2><div id="catalog"></div></section>
+<form id="product" hidden><fieldset><legend>Ficha de producto</legend>
+<label>Nombre <input name="name" maxlength="100" required></label>
+<label>Descripción <textarea name="description" maxlength="600"></textarea></label>
+<label>Precio en USD <input name="price" type="number" min="0" max="1000000" step="0.01"></label>
+<label>Estado <select name="state"><option>Disponible</option><option>Agotada</option><option>Oculta</option></select></label>
+<label>Subir fotos JPG, PNG o WebP <input id="images" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
+<label>Tomar foto <input id="camera" type="file" accept="image/*" capture="environment"></label>
+<div id="photos"></div><p>La primera foto es la portada.</p>
+<button>Guardar producto</button> <button id="cancel" class="secondary" type="button">Cerrar ficha</button>
+</fieldset></form>
+<form id="stock" hidden><fieldset><legend id="stock-title">Reponer inventario</legend>
+<label>Unidades a sumar <input name="units" type="number" min="1" max="99999" step="1" required></label>
+<button>Registrar reposición</button>
+</fieldset></form>
+<form id="order"><fieldset><legend>Confirmar una venta</legend>
+<label>Pega el mensaje del pedido de WhatsApp <textarea name="message" rows="6" required></textarea></label>
+<button id="review" type="button" class="secondary">Revisar pedido</button>
+<div id="summary" aria-live="polite"></div><button id="confirm" hidden>Confirmar venta y descontar unidades</button>
+</fieldset></form>
+<form id="payment"><fieldset><legend>Datos visibles en el carrito</legend>
+<label>Banco <input name="banco" maxlength="90"></label>
+<label>Teléfono Pago Móvil <input name="telefono" maxlength="45"></label>
+<label>Documento Pago Móvil <input name="documento" maxlength="45"></label>
+<label>Titular <input name="titular" maxlength="90"></label>
+<label>Datos de transferencia <textarea name="transferencia" maxlength="600"></textarea></label>
+<label>Subir QR del banco <input id="qr-file" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<span id="qr-state"></span>
+<button type="button" class="secondary" id="clear-qr">Quitar QR</button>
+<button>Guardar datos de pago</button>
+</fieldset></form>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const settings = ['banco', 'telefono', 'documento', 'titular', 'transferencia'];
+let session = '', catalog = [], current = null, gallery = [], currentStock = null, replenishment = null, qr = '', reviewed = null, busy = false;
+function rpc(method, ...args) {
+  return new Promise((resolve, reject) =>
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
+}
+const tell = (msg, type = '') => { el('status').textContent = msg; el('status').className = type; };
+function button(label, handler) {
+  const element = document.createElement('button');
+  element.type = 'button'; element.className = 'secondary'; element.textContent = label;
+  element.addEventListener('click', handler);
+  return element;
+}
+async function action(task, message) {
+  if (busy) return;
+  busy = true;
+  const buttons = [...document.querySelectorAll('button:not(:disabled)')];
+  buttons.forEach(node => node.disabled = true);
+  tell('Procesando…');
+  try { await task(); tell(message || '', 'ok'); }
+  catch (error) { tell(error.message || String(error), 'error'); }
+  finally { busy = false; buttons.forEach(node => node.disabled = false); }
+}
+function renderCatalog() {
+  el('catalog').replaceChildren();
+  catalog.forEach(item => {
+    const row = document.createElement('article'); row.className = 'record';
+    const info = document.createElement('div'); info.textContent = item.name;
+    const detail = document.createElement('small');
+    detail.textContent = item.state + ' · ' + (item.stock ?? 'Sin contar') + ' uds. · ' +
+      (item.cents === null ? 'Precio pendiente' : '$' + (item.cents / 100).toFixed(2));
+    info.append(detail);
+    const actions = document.createElement('div'); actions.className = 'flex';
+    actions.append(button('Editar', () => edit(item)), button('Reponer', () => {
+      currentStock = item.id; replenishment = null; el('stock').reset(); el('stock').hidden = false;
+      el('stock-title').textContent = 'Reponer · ' + item.name; el('stock').scrollIntoView({block:'start'});
+    }));
+    row.append(info, actions); el('catalog').append(row);
+  });
+}
+async function load() {
+  const data = await rpc('adminData', session);
+  catalog = data.products;
+  renderCatalog();
+  const form = el('payment');
+  for (const field of settings) form.elements[field].value = data.payment[field] || '';
+  qr = data.payment.qr || ''; renderQr();
+}
+function renderPhotos() {
+  el('photos').replaceChildren();
+  gallery.forEach((url, index) => {
+    const row = document.createElement('div'); row.className = 'record';
+    const title = document.createElement('span'); title.textContent = index === 0 ? 'Foto 1 · Portada' : 'Foto ' + (index + 1);
+    const actions = document.createElement('div'); actions.className = 'flex';
+    if (index > 0) actions.append(button('Subir', () => {
+      [gallery[index - 1], gallery[index]] = [gallery[index], gallery[index - 1]]; renderPhotos();
+    }));
+    actions.append(button('Quitar', () => { gallery.splice(index, 1); renderPhotos(); }));
+    row.append(title, actions); el('photos').append(row);
+  });
+}
+function edit(item) {
+  current = item;
+  const form = el('product'); form.reset();
+  form.elements.name.value = item?.name || '';
+  form.elements.description.value = item?.description || '';
+  form.elements.price.value = item?.cents == null ? '' : (item.cents / 100).toFixed(2);
+  form.elements.state.value = item?.state || 'Disponible';
+  gallery = [...(item?.gallery || [])]; renderPhotos();
+  form.hidden = false; form.scrollIntoView({ block: 'start' });
+}
+async function encodedPhoto(file, keepOriginal = false) {
+  if (keepOriginal) {
+    if (file.size > 700000 || !/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      throw new Error('El QR debe ser JPG, PNG o WebP y pesar como máximo 700 KB.');
+    }
+    const url = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result); reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    return rpc('uploadPhoto', session, {mime: file.type, data: url.split(',')[1]});
+  }
+  const img = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  const ratio = Math.min(1, 1000 / Math.max(img.width, img.height));
+  canvas.width = Math.max(1, Math.round(img.width * ratio)); canvas.height = Math.max(1, Math.round(img.height * ratio));
+  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height); img.close();
+  const url = canvas.toDataURL('image/webp', .85);
+  const [header, data] = url.split(',');
+  return rpc('uploadPhoto', session, {mime: header.split(';')[0].slice(5), data});
+}
+function renderQr() { el('qr-state').textContent = qr ? 'QR seleccionado' : 'QR pendiente'; }
+function setReviewed(value) {
+  reviewed = value; el('confirm').hidden = !value;
+  el('summary').replaceChildren();
+  if (!value) return;
+  const caption = document.createElement('p'); caption.textContent = value.reference;
+  const list = document.createElement('ul');
+  value.items.forEach(item => {
+    const li = document.createElement('li');
+    li.textContent = item.qty + ' × ' + catalog.find(product => product.id === item.id).name;
+    list.append(li);
+  });
+  el('summary').append(caption, list);
+}
+el('login').addEventListener('submit', e => { e.preventDefault(); const f = e.currentTarget;
+  action(async () => {
+    session = await rpc('login', f.elements.user.value, f.elements.key.value.trim());
+    f.reset(); await load(); f.hidden = true; el('admin').hidden = false;
+  });
+});
+el('logout').addEventListener('click', () => action(async () => {
+  await rpc('logout', session); session = ''; location.reload();
+}));
+el('new').addEventListener('click', () => edit(null));
+el('cancel').addEventListener('click', () => { el('product').hidden = true; });
+for (const id of ['images', 'camera']) el(id).addEventListener('change', e => {
+  const input = e.currentTarget; const files = [...input.files]; input.value = '';
+  action(async () => {
+    if (gallery.length + files.length > 15) throw new Error('Máximo 15 fotos por producto.');
+    for (const file of files) { gallery.push(await encodedPhoto(file)); renderPhotos(); }
+  }, 'Fotos listas para guardar.');
+});
+el('product').addEventListener('submit', e => { e.preventDefault(); const f = e.currentTarget;
+  action(async () => {
+    const price = f.elements.price.value;
+    await rpc('saveProduct', session, {
+      id: current?.id || '', name: f.elements.name.value, description: f.elements.description.value,
+      cents: price === '' ? null : Math.round(Number(price) * 100), state: f.elements.state.value, gallery
+    });
+    f.hidden = true; await load();
+  }, 'Producto guardado.');
+});
+el('stock').addEventListener('submit', e => { e.preventDefault(); const f = e.currentTarget;
+  const quantity = Number(f.elements.units.value);
+  if (!replenishment || replenishment.quantity !== quantity) {
+    replenishment = { quantity, reference: 'REP-' + crypto.randomUUID() };
+  }
+  action(async () => {
+    await rpc('replenish', session, currentStock, quantity, replenishment.reference);
+    f.hidden = true; await load();
+  },
+    'Reposición registrada.');
+});
+el('order').elements.message.addEventListener('input', () => setReviewed(null));
+el('review').addEventListener('click', () => {
+  const message = el('order').elements.message.value;
+  const reference = message.match(/^Pedido (T77-[A-F0-9]{12,32})$/m)?.[1];
+  const items = [...message.matchAll(/^• (\d{1,2}) × \[([\w-]+)\] /gm)]
+    .map(line => ({ qty: Number(line[1]), id: line[2] }));
+  if (!reference || !items.length || items.some(item => !catalog.some(product => product.id === item.id))) {
+    setReviewed(null); tell('Pega el pedido completo generado por la tienda.', 'error'); return;
+  }
+  setReviewed({ reference, items }); tell('Comprueba que el pago fue recibido antes de confirmar la venta.');
+});
+el('order').addEventListener('submit', e => { e.preventDefault();
+  if (!reviewed) return;
+  action(async () => {
+    const result = await rpc('confirmSale', session, reviewed);
+    el('order').reset(); setReviewed(null); await load();
+    if (result.duplicate) throw new Error('El pedido ya estaba confirmado. El inventario conserva un solo descuento.');
+  }, 'Venta confirmada. Inventario actualizado.');
+});
+el('qr-file').addEventListener('change', e => {
+  const file = e.target.files[0]; e.target.value = '';
+  if (file) action(async () => { qr = await encodedPhoto(file, true); renderQr(); }, 'QR preparado para guardar.');
+});
+el('clear-qr').addEventListener('click', () => { qr = ''; renderQr(); });
+el('payment').addEventListener('submit', e => { e.preventDefault(); const f = e.currentTarget;
+  action(() => rpc('savePayment', session, {
+    ...Object.fromEntries(settings.map(field => [field, f.elements[field].value])), qr
+  }), 'Datos de pago guardados.');
+});
+</script>
+</body>
+</html>

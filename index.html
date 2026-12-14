@@ -70,7 +70,7 @@
 </dialog>
 <dialog id="order" class="modal" aria-labelledby="order-title">
   <div class="modal-head"><h2 id="order-title">Pedido por WhatsApp</h2><button type="button" data-close class="round" aria-label="Cerrar resumen"><span data-icon="close"></span></button></div>
-  <div class="modal-body"><p id="order-note"></p><pre id="order-message" tabindex="0"></pre></div>
+  <div class="modal-body"><p id="order-note"></p><section id="checkout-payment" hidden aria-labelledby="payment-title"><h3 id="payment-title">Datos de pago</h3><p id="payment-details"></p><img id="payment-qr" alt="QR bancario de Pago Móvil" width="180" height="180" hidden><p>Envía el pedido por WhatsApp y confirma disponibilidad antes de pagar.</p></section><pre id="order-message" tabindex="0"></pre></div>
   <div class="modal-foot order-foot"><a class="cta full" id="whatsapp" hidden target="_blank" rel="noopener noreferrer">Abrir WhatsApp <span data-icon="message"></span></a><button class="text-button" id="copy" type="button">Copiar pedido</button><span id="copy-status" role="status"></span></div>
 </dialog>
 <dialog id="contact-dialog" class="modal" aria-labelledby="contact-title">

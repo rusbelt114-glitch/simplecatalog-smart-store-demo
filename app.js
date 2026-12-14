@@ -2,7 +2,55 @@
 
 const $ = selector => document.querySelector(selector);
 const products = new Map();
-const imagePath = product => './assets/' + product.image;
+const imageRequests = new Map();
+const imageVersions = new WeakMap();
+let payment = {};
+let orderSignature = '';
+let orderReference = '';
+
+function setPhoto(image, source) {
+  const version = {};
+  imageVersions.set(image, version);
+  if (!/^https:\/\//i.test(source)) {
+    image.src = './assets/' + source;
+    return;
+  }
+  const url = new URL(source);
+  const endpoint = store.catalogEndpoint ? new URL(store.catalogEndpoint) : null;
+  if (!endpoint || endpoint.origin !== url.origin || endpoint.pathname !== url.pathname || !url.searchParams.has('image')) {
+    image.src = url.href;
+    return;
+  }
+  const load = () => {
+    if (!imageRequests.has(source)) {
+      const request = fetch(url).then(r => r.json()).then(p => {
+        if (!/^image\/(jpeg|png|webp)$/.test(p.mime) || !/^[A-Za-z0-9+/]+=*$/.test(p.data)) throw new Error('Imagen inválida');
+        return 'data:' + p.mime + ';base64,' + p.data;
+      });
+      imageRequests.set(source, request);
+      request.catch(() => imageRequests.delete(source));
+    }
+    imageRequests.get(source).then(uri => {
+      if (imageVersions.get(image) === version) image.src = uri;
+    }).catch(() => {
+      if (imageVersions.get(image) === version) image.alt = image.alt || 'Imagen no disponible';
+    });
+  };
+  if (image.loading === 'lazy' && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); load(); }
+    }, { rootMargin: '240px' });
+    observer.observe(image);
+  } else load();
+}
+
+function available(product) {
+  if (product.state === 'Agotada' || product.stock === 0) return 0;
+  if (!store.catalogEndpoint) return maxQty;
+  return product.state === 'Disponible' && Number.isInteger(product.stock) && hasPrice(product)
+    ? Math.min(maxQty, product.stock) : 0;
+}
+
 const icons = {
   logo: '<path d="M4 6h7l-2 5H4zM13 6h7l-2 5h-7zM8 13h7l-2 5H6z" fill="currentColor" stroke="none"/>',
   bag: '<path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 9V6a3 3 0 1 1 6 0v3"/>',
@@ -95,9 +143,9 @@ function notify(message) {
 
 function add(product, qty) {
   const previous = cart.get(product.id) || 0;
-  const next = Math.min(maxQty, previous + qty);
-  if (next === previous) {
-    notify('Máximo de ' + maxQty + ' unidades por producto');
+  const next = Math.min(available(product), previous + qty);
+  if (next <= previous) {
+    notify('La cantidad supera las unidades disponibles.');
     return;
   }
   cart.set(product.id, next);
@@ -155,10 +203,12 @@ function catalogGroup(product) {
   const heading = element('div', 'cap-model-heading');
   const summary = element('div');
   summary.append(title, element('p', 'cap-model-price', productPrice(product)));
+  showStock(summary, product);
   const addButton = element('button', 'round add');
   addButton.type = 'button';
   addButton.dataset.icon = 'plus';
   addButton.setAttribute('aria-label', 'Agregar ' + product.name);
+  addButton.disabled = available(product) === 0;
   addButton.addEventListener('click', () => add(product, 1));
   heading.append(summary, addButton);
   drawIcons(heading);
@@ -169,16 +219,21 @@ function catalogGroup(product) {
     preview.type = 'button';
     preview.setAttribute('aria-label', 'Ver foto ' + (index + 1) + ' de ' + product.name);
     const image = element('img');
-    image.src = './assets/' + source;
     image.alt = '';
     image.loading = 'lazy';
     image.decoding = 'async';
+    setPhoto(image, source);
     preview.append(image);
     preview.addEventListener('click', () => openProduct(product, index));
     photos.append(preview);
   }
   group.append(heading, photos);
   return group;
+}
+
+function showStock(parent, product) {
+  if (product.state === 'Agotada' || product.stock === 0) parent.append(element('small', 'stock-note', 'Agotada'));
+  else if (store.catalogEndpoint && product.stock === null) parent.append(element('small', 'stock-note', 'Disponibilidad por confirmar'));
 }
 
 function productCard(product, spotlight = false) {
@@ -188,13 +243,14 @@ function productCard(product, spotlight = false) {
   article.dataset.cents = product.cents;
   const photo = card.querySelector('.photo');
   photo.setAttribute('aria-label', 'Ver ' + product.name);
-  photo.querySelector('img').src = imagePath(product);
+  setPhoto(photo.querySelector('img'), product.image);
   photo.addEventListener('click', () => openProduct(product));
   const name = card.querySelector('.product-name');
   name.textContent = product.name;
   name.addEventListener('click', () => openProduct(product));
   card.querySelector('.product-cat').textContent = product.category;
   card.querySelector('.price').textContent = productPrice(product);
+  showStock(card.querySelector('.product-cat').parentElement, product);
   if (hasPrice(product) && product.previousCents > product.cents) {
     const previous = card.querySelector('.previous');
     previous.hidden = false;
@@ -203,6 +259,7 @@ function productCard(product, spotlight = false) {
   }
   const addButton = card.querySelector('.add');
   addButton.setAttribute('aria-label', 'Agregar ' + product.name);
+  addButton.disabled = available(product) === 0;
   addButton.addEventListener('click', () => add(product, 1));
   drawIcons(card);
   return card;
@@ -237,7 +294,7 @@ function renderShelves() {
   }
 }
 
-function stepper(initial, name, onChange) {
+function stepper(initial, name, onChange, limit = maxQty) {
   const control = element('div', 'stepper');
   const minus = element('button', '', '−');
   const plus = element('button', '', '+');
@@ -250,7 +307,7 @@ function stepper(initial, name, onChange) {
     value = next;
     quantity.value = next;
     minus.disabled = next <= 1;
-    plus.disabled = next >= maxQty;
+    plus.disabled = next >= limit;
   }
   minus.addEventListener('click', () => { set(value - 1); onChange(value); });
   plus.addEventListener('click', () => { set(value + 1); onChange(value); });
@@ -261,27 +318,31 @@ function stepper(initial, name, onChange) {
 
 function openProduct(product, selectedPhoto = 0) {
   const image = element('img', 'detail-image');
-  image.src = './assets/' + gallerySources(product)[selectedPhoto];
+  setPhoto(image, gallerySources(product)[selectedPhoto]);
   image.alt = product.name;
   const actions = element('div', 'detail-action');
   const addButton = element('button', 'cta', 'Agregar al carrito');
   addButton.type = 'button';
   let qty = 1;
-  actions.append(stepper(qty, product.name, value => { qty = value; }), addButton);
+  const limit = available(product);
+  addButton.disabled = limit === 0;
+  if (limit) actions.append(stepper(qty, product.name, value => { qty = value; }, limit));
+  actions.append(addButton);
+  showStock(actions, product);
   addButton.addEventListener('click', () => { detailDialog.close(); add(product, qty); });
   $('#detail-title').textContent = product.name;
   const gallery = element('div', 'gallery');
   for (const [index, source] of (product.gallery || []).entries()) {
     const thumbnail = element('button', 'thumbnail');
     const thumb = element('img');
-    thumb.src = './assets/' + source;
+    setPhoto(thumb, source);
     thumb.alt = '';
     thumbnail.type = 'button';
     thumbnail.setAttribute('aria-label', 'Ver imagen ' + (index + 1));
     thumbnail.setAttribute('aria-pressed', String(index === selectedPhoto));
     thumbnail.append(thumb);
     thumbnail.addEventListener('click', () => {
-      image.src = thumb.src;
+      setPhoto(image, source);
       gallery.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === thumbnail)));
     });
     gallery.append(thumbnail);
@@ -332,7 +393,7 @@ function renderCart() {
     const line = element('article', 'cart-line');
     const image = element('img');
     image.alt = '';
-    image.src = imagePath(product);
+    setPhoto(image, product.image);
     const info = element('div');
     const heading = element('div', 'line-heading');
     const lineTotal = element('span', '', productPrice(product, qty));
@@ -352,25 +413,57 @@ function renderCart() {
       saveCart();
       lineTotal.textContent = productPrice(product, value);
       $('#subtotal').textContent = totalPrice();
-    }), remove);
+    }, available(product)), remove);
     info.append(heading, controls);
     line.append(image, info);
     list.append(line);
   }
 }
 
-function prepareOrder() {
+async function prepareOrder() {
   if (!cart.size) return;
+  if (store.catalogEndpoint) {
+    const button = $('#prepare');
+    button.disabled = true;
+    try {
+      const live = await loadLiveCatalog();
+      const latest = new Map(live.products.map(product => [product.id, product]));
+      const changed = [...cart].some(([id, qty]) => !latest.has(id) || available(latest.get(id)) < qty ||
+        latest.get(id).cents !== products.get(id).cents);
+      if (changed) {
+        notify('Cambió el precio o el inventario. Recarga el catálogo y revisa el pedido.');
+        return;
+      }
+      payment = live.payment || {};
+    } catch {
+      notify('No se pudo comprobar la disponibilidad. Intenta de nuevo.');
+      return;
+    } finally { button.disabled = false; }
+  }
+  const signature = JSON.stringify([...cart]);
+  if (signature !== orderSignature) {
+    orderSignature = signature;
+    orderReference = 'T77-' + crypto.randomUUID().replace(/-/g, '').slice(0, 16).toUpperCase();
+  }
   const lines = [...cart].map(([id, qty]) => {
     const product = products.get(id);
-    return '• ' + qty + ' × ' + product.name + ' — ' + price(qty * product.cents);
+    return '• ' + qty + ' × [' + id + '] ' + product.name + ' — ' + productPrice(product, qty);
   });
   const message = [
     ...(store.demo ? ['Pedido de demostración', ''] : []),
     'Hola, me gustaría consultar este pedido en ' + store.name + '.', '',
-    'PEDIDO WEB', ...lines, '', 'TOTAL: ' + totalPrice(true),
+    'Pedido ' + orderReference, ...lines, '', 'TOTAL: ' + totalPrice(true),
     '', '¿Me confirman disponibilidad, formas de pago y opciones de entrega?', 'Gracias.'
   ].join('\n');
+  const data = Object.entries({
+    Banco: payment.banco, Teléfono: payment.telefono, Documento: payment.documento,
+    Titular: payment.titular, Transferencia: payment.transferencia
+  }).filter(([, value]) => value);
+  $('#checkout-payment').hidden = !data.length && !payment.qr;
+  $('#payment-details').textContent = data.map(([label, value]) => label + ': ' + value).join('\n');
+  const qr = $('#payment-qr');
+  qr.hidden = !payment.qr;
+  if (payment.qr) setPhoto(qr, payment.qr);
   $('#order-message').textContent = message;
   $('#order-note').textContent = whatsappNumber
     ? 'Revisa el resumen. Podrás confirmar el envío en WhatsApp.'
@@ -499,6 +592,14 @@ window.addEventListener('storage', event => {
   }
 });
 
+async function loadLiveCatalog() {
+  const response = await fetch(store.catalogEndpoint, { cache: 'no-store' });
+  if (!response.ok) throw new Error('No se pudo cargar el catálogo.');
+  const data = await response.json();
+  if (!Array.isArray(data.products)) throw new Error('Catálogo inválido.');
+  return data;
+}
+
 async function init() {
   for (const [key, value] of Object.entries(store.colors)) document.documentElement.style.setProperty('--' + key, value);
   $('#brand-name').textContent = store.name;
@@ -524,9 +625,15 @@ async function init() {
   drawIcons(document);
   updateNav();
   try {
-    const response = await fetch('./data/products.json', { cache: 'no-cache' });
-    if (!response.ok) throw new Error('Catalog response ' + response.status);
-    for (const product of await response.json()) products.set(product.id, product);
+    if (store.catalogEndpoint) {
+      const live = await loadLiveCatalog();
+      payment = live.payment || {};
+      for (const product of live.products) products.set(product.id, product);
+    } else {
+      const response = await fetch('./data/products.json', { cache: 'no-cache' });
+      if (!response.ok) throw new Error('No se pudo cargar el catálogo.');
+      for (const product of await response.json()) products.set(product.id, product);
+    }
   } catch {
     $('#products').append(element('p', 'empty', 'No pudimos cargar el catálogo. Recarga para volver a intentarlo.'));
     return;
@@ -534,7 +641,7 @@ async function init() {
   const featured = products.get(store.featured) || [...products.values()][0];
   if (featured) {
     const heroImage = $('#hero-image');
-    heroImage.src = store.heroImage ? './assets/' + store.heroImage : imagePath(featured);
+    setPhoto(heroImage, store.heroImage || featured.image);
     heroImage.alt = featured.name;
     $('#hero-detail').addEventListener('click', () => openProduct(featured));
   } else {

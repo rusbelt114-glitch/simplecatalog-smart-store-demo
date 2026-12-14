@@ -216,3 +216,9 @@ svg{width:20px;height:20px;display:block}
 .cap-photo img{width:100%;aspect-ratio:1;object-fit:contain}
 @media(min-width:650px){.cap-model{padding:16px}.cap-model-photos{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}}
 @media(min-width:1000px){.cap-model-photos{grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+#checkout-payment{margin:0 0 14px;border:1px solid #ccc;border-radius:10px;padding:10px}
+#payment-details{white-space:pre-wrap;overflow-wrap:anywhere}
+#payment-qr{width:180px;height:auto;margin:8px auto}
+.stock-note{display:block;font-weight:700;color:var(--muted);margin-top:3px}
+.add:disabled,.cta:disabled{opacity:.5;cursor:not-allowed}

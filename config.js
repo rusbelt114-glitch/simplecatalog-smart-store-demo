@@ -3,6 +3,7 @@ const store = {
   logo: '',
   whatsapp: '584142633817',
   demo: true,
+  catalogEndpoint: '',
   featured: 'negra-contraste',
   heroImage: 'gorras/portada.webp',
   currency: 'USD',
