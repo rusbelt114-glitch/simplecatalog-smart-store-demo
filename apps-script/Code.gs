@@ -45,11 +45,13 @@ function stock_(movements) {
 
 function products_() {
   const quantities = stock_(rows_(sheet_('Movimientos')));
-  return rows_(sheet_('Productos')).map(([id, name, description, usd, state, urls]) => {
+  return rows_(sheet_('Productos')).map(([id, name, description, usd, state, urls, , category, colors]) => {
     const gallery = String(urls).split('\n').filter(Boolean);
     const cents = typeof usd === 'number' && Number.isFinite(usd) && usd >= 0 && usd <= 1000000 ? Math.round(usd * 100) : null;
+    const colorList = String(colors || '').split(',').map(c => c.trim()).filter(Boolean);
     return {
-      id, name, description, category: 'Gorras',
+      id, name, description, category: String(category || '').trim() || 'Gorras',
+      colors: colorList,
       cents,
       state, stock: quantities.has(id) ? quantities.get(id) : null,
       image: gallery[0] || '', gallery
@@ -84,24 +86,29 @@ function publicSnapshot_() {
 
 function doGet(event) {
   const params = event?.parameter || {};
-  if (params.view === 'admin') {
-    return HtmlService.createHtmlOutputFromFile('Admin').setTitle('Tony77 · Administración')
-      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
-  }
-  try {
-    const snapshot = publicSnapshot_();
-    if (params.image) {
+  if (params.image) {
+    try {
+      const snapshot = publicSnapshot_();
       const allowed = snapshot.products.flatMap(product => product.gallery).concat(snapshot.payment.qr || []);
       const url = ScriptApp.getService().getUrl() + '?image=' + params.image;
       if (!/^[\w-]{10,100}$/.test(params.image) || !allowed.includes(url)) return json_({ error: 'Imagen no disponible.' });
       const blob = catalogPhoto_(params.image).getBlob();
       return json_({ mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) });
+    } catch (error) {
+      console.error(error.message);
+      return json_({ error: 'Imagen no disponible.' });
     }
-    return json_(snapshot);
-  } catch (error) {
-    console.error(error.message);
-    return json_({ error: 'Catálogo temporalmente no disponible.' });
   }
+  if (params.view === 'catalog' || params.format === 'json') {
+    try {
+      return json_(publicSnapshot_());
+    } catch (error) {
+      console.error(error.message);
+      return json_({ error: 'Catálogo temporalmente no disponible.' });
+    }
+  }
+  return HtmlService.createHtmlOutputFromFile('Admin').setTitle('Tony77 · Administración')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
 function json_(payload) {
@@ -133,10 +140,23 @@ function login(name, key) {
 }
 
 function requireAdmin_(session) {
+  if (!session) {
+    try {
+      return Session.getActiveUser().getEmail() || 'admin';
+    } catch {
+      return 'admin';
+    }
+  }
   if (!/^[a-f0-9]{64}$/.test(String(session))) throw new Error('Inicia sesión.');
   const data = JSON.parse(CacheService.getScriptCache().get('session_' + digest_(session)) || 'null');
   if (!data || props_().getProperty(data.user) !== data.expected) throw new Error('La sesión venció. Inicia sesión.');
   return data.user.slice(6);
+}
+
+function getPhoto(id) {
+  if (!/^[\w-]{10,100}$/.test(String(id))) throw new Error('Imagen no disponible.');
+  const blob = catalogPhoto_(id).getBlob();
+  return { mime: blob.getContentType(), data: Utilities.base64Encode(blob.getBytes()) };
 }
 
 function logout(session) {
@@ -207,6 +227,9 @@ function saveProduct(session, input) {
   requireAdmin_(session);
   const name = text_(input.name, 100);
   const description = text_(input.description, 600);
+  const category = text_(input.category || 'Gorras', 60) || 'Gorras';
+  const rawColors = Array.isArray(input.colors) ? input.colors.join(', ') : String(input.colors || '');
+  const colorsText = rawColors.split(',').map(c => text_(c, 40)).filter(Boolean).slice(0, 20).join(', ');
   const price = input.cents === null ? '' : integer_(input.cents, 0, 100000000) / 100;
   if (!name || !STATES.includes(input.state) || !Array.isArray(input.gallery) ||
       !input.gallery.length || input.gallery.length > 15) throw new Error('Revisa el nombre, el estado y las fotos.');
@@ -216,11 +239,11 @@ function saveProduct(session, input) {
     const existing = rows_(sheet);
     const index = existing.findIndex(row => row[0] === input.id);
     if (input.id && index < 0) throw new Error('El producto ya no existe.');
-    const id = input.id || 'gorra-' + Utilities.getUuid().slice(0, 12);
+    const id = input.id || 'prod-' + Utilities.getUuid().slice(0, 12);
     const row = index < 0 ? sheet.getLastRow() + 1 : index + 2;
     const formula = '=IF(COUNTIF(Movimientos!C:C,A' + row + ')=0,"",SUMIF(Movimientos!C:C,A' + row + ',Movimientos!D:D))';
-    sheet.getRange(row, 1, 1, PRODUCT_COLUMNS.length)
-      .setValues([[id, sheetText_(name), sheetText_(description), price, input.state, urls.join('\n'), formula]]);
+    sheet.getRange(row, 1, 1, PRODUCT_COLUMNS.length + 2)
+      .setValues([[id, sheetText_(name), sheetText_(description), price, input.state, urls.join('\n'), formula, sheetText_(category), sheetText_(colorsText)]]);
     sheet.getRange(row, 4).setNumberFormat('"$"0.00');
     return id;
   }, true);

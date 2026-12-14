@@ -103,6 +103,7 @@ function readCart() {
 }
 
 let cart = readCart();
+const selectedColors = new Map();
 let category = 'Todos';
 let toastTimer;
 const detailDialog = $('#detail');
@@ -142,13 +143,14 @@ function notify(message) {
   toastTimer = setTimeout(() => { toast.textContent = ''; }, 2600);
 }
 
-function add(product, qty) {
+function add(product, qty, color = '') {
   const previous = cart.get(product.id) || 0;
   const next = Math.min(available(product), previous + qty);
   if (next <= previous) {
     notify('La cantidad supera las unidades disponibles.');
     return;
   }
+  if (color) selectedColors.set(product.id, color);
   cart.set(product.id, next);
   saveCart();
   document.querySelectorAll('[data-count]').forEach(badge => {
@@ -177,9 +179,7 @@ function renderCatalog() {
   }
   const grid = $('#products');
   grid.replaceChildren();
-  const photos = items.reduce((count, product) => count + gallerySources(product).length, 0);
-  $('#result-count').textContent = photos + (photos === 1 ? ' foto' : ' fotos') +
-    ' · ' + items.length + (items.length === 1 ? ' modelo' : ' modelos');
+  $('#result-count').textContent = items.length + (items.length === 1 ? ' producto' : ' productos');
   $('#reset').hidden = category === 'Todos' && !query && sort.value === 'featured';
   document.querySelectorAll('.filter').forEach(button => {
     button.setAttribute('aria-pressed', String(button.dataset.category === category));
@@ -189,7 +189,7 @@ function renderCatalog() {
     return;
   }
 
-  items.forEach(product => grid.append(catalogGroup(product)));
+  items.forEach(product => grid.append(productCard(product)));
 }
 
 function gallerySources(product) {
@@ -288,7 +288,7 @@ function renderShelves() {
     next.addEventListener('click', () => track.scrollBy({ left: track.clientWidth * .7 }));
     head.append(element('h2', '', title), prev, next);
     track.setAttribute('aria-label', title);
-    selection.forEach((product, i) => track.append(productCard(product, i === 0)));
+    selection.forEach(product => track.append(productCard(product, false)));
     section.append(head, track);
     drawIcons(head);
     $('#shelves').append(section);
@@ -318,9 +318,59 @@ function stepper(initial, name, onChange, limit = maxQty) {
 }
 
 function openProduct(product, selectedPhoto = 0) {
+  const sources = gallerySources(product);
+  let currentPhoto = Math.max(0, Math.min(selectedPhoto, sources.length - 1));
+  const stage = element('div', 'detail-stage');
   const image = element('img', 'detail-image');
-  setPhoto(image, gallerySources(product)[selectedPhoto]);
+  setPhoto(image, sources[currentPhoto]);
   image.alt = product.name;
+  stage.append(image);
+
+  const gallery = element('div', 'gallery');
+  const showPhoto = index => {
+    currentPhoto = (index + sources.length) % sources.length;
+    setPhoto(image, sources[currentPhoto]);
+    gallery.querySelectorAll('button').forEach((button, i) => button.setAttribute('aria-pressed', String(i === currentPhoto)));
+  };
+  if (sources.length > 1) {
+    const prev = element('button', 'detail-nav prev', '‹');
+    prev.type = 'button'; prev.setAttribute('aria-label', 'Foto anterior');
+    prev.addEventListener('click', () => showPhoto(currentPhoto - 1));
+    const next = element('button', 'detail-nav next', '›');
+    next.type = 'button'; next.setAttribute('aria-label', 'Foto siguiente');
+    next.addEventListener('click', () => showPhoto(currentPhoto + 1));
+    stage.append(prev, next);
+  }
+  for (const [index, source] of sources.entries()) {
+    const thumbnail = element('button', 'thumbnail');
+    const thumb = element('img');
+    setPhoto(thumb, source);
+    thumb.alt = '';
+    thumbnail.type = 'button';
+    thumbnail.setAttribute('aria-label', 'Ver imagen ' + (index + 1));
+    thumbnail.setAttribute('aria-pressed', String(index === currentPhoto));
+    thumbnail.append(thumb);
+    thumbnail.addEventListener('click', () => showPhoto(index));
+    gallery.append(thumbnail);
+  }
+
+  let chosenColor = selectedColors.get(product.id) || product.colors?.[0] || '';
+  const colorBox = element('div', 'color-picker');
+  if (product.colors?.length) {
+    colorBox.append(element('span', '', 'Color:'));
+    for (const colorName of product.colors) {
+      const chip = element('button', 'color-chip', colorName);
+      chip.type = 'button';
+      chip.setAttribute('aria-pressed', String(colorName === chosenColor));
+      chip.addEventListener('click', () => {
+        chosenColor = colorName;
+        selectedColors.set(product.id, colorName);
+        colorBox.querySelectorAll('.color-chip').forEach(b => b.setAttribute('aria-pressed', String(b === chip)));
+      });
+      colorBox.append(chip);
+    }
+  }
+
   const actions = element('div', 'detail-action');
   const addButton = element('button', 'cta', 'Agregar al carrito');
   addButton.type = 'button';
@@ -330,24 +380,8 @@ function openProduct(product, selectedPhoto = 0) {
   if (limit) actions.append(stepper(qty, product.name, value => { qty = value; }, limit));
   actions.append(addButton);
   showStock(actions, product);
-  addButton.addEventListener('click', () => { detailDialog.close(); add(product, qty); });
+  addButton.addEventListener('click', () => { detailDialog.close(); add(product, qty, chosenColor); });
   $('#detail-title').textContent = product.name;
-  const gallery = element('div', 'gallery');
-  for (const [index, source] of (product.gallery || []).entries()) {
-    const thumbnail = element('button', 'thumbnail');
-    const thumb = element('img');
-    setPhoto(thumb, source);
-    thumb.alt = '';
-    thumbnail.type = 'button';
-    thumbnail.setAttribute('aria-label', 'Ver imagen ' + (index + 1));
-    thumbnail.setAttribute('aria-pressed', String(index === selectedPhoto));
-    thumbnail.append(thumb);
-    thumbnail.addEventListener('click', () => {
-      setPhoto(image, source);
-      gallery.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button === thumbnail)));
-    });
-    gallery.append(thumbnail);
-  }
   const related = element('div', 'related');
   const choices = [...products.values()].filter(item => item.id !== product.id && item.category === product.category).slice(0, 3);
   if (choices.length) {
@@ -359,8 +393,10 @@ function openProduct(product, selectedPhoto = 0) {
       related.append(choice);
     }
   }
-  $('#detail-body').replaceChildren(image, gallery, element('strong', 'detail-price', productPrice(product)),
-    element('p', '', product.description), actions, related);
+  const nodes = [stage, gallery, element('strong', 'detail-price', productPrice(product))];
+  if (product.colors?.length) nodes.push(colorBox);
+  nodes.push(element('p', '', product.description), actions, related);
+  $('#detail-body').replaceChildren(...nodes);
   if (!detailDialog.open) detailDialog.showModal();
   detailDialog.scrollTop = 0;
   detailDialog.querySelector('[data-close]').focus();
@@ -448,7 +484,8 @@ async function prepareOrder() {
   }
   const lines = [...cart].map(([id, qty]) => {
     const product = products.get(id);
-    return '• ' + qty + ' × [' + id + '] ' + product.name + ' — ' + productPrice(product, qty);
+    const color = selectedColors.get(id);
+    return '• ' + qty + ' × [' + id + '] ' + product.name + (color ? ' (' + color + ')' : '') + ' — ' + productPrice(product, qty);
   });
   const message = [
     ...(store.demo ? ['Pedido de demostración', ''] : []),
@@ -506,7 +543,13 @@ function updateNav() {
 }
 
 function createFilters() {
-  ['Todos', ...store.categories].forEach((name, index) => {
+  const dynamicCategories = [...new Set([
+    ...store.categories,
+    ...[...products.values()].map(product => product.category).filter(Boolean)
+  ])];
+  $('#filters').replaceChildren();
+  $('#quick-categories').replaceChildren();
+  ['Todos', ...dynamicCategories].forEach((name, index) => {
     const button = element('button', 'filter', name);
     button.dataset.icon = categoryIcons[index] || 'box';
     button.type = 'button';
@@ -519,11 +562,18 @@ function createFilters() {
     quick.addEventListener('click', () => {
       search.value = '';
       category = name;
+      if (name === 'Todos') {
+        if (location.hash && location.hash !== '#inicio') location.hash = '#inicio';
+        else updateNav();
+        return;
+      }
       location.hash = '#catalogo';
       renderCatalog();
     });
     $('#quick-categories').append(quick);
   });
+  drawIcons($('#filters'));
+  drawIcons($('#quick-categories'));
 }
 
 $('#reset').addEventListener('click', () => {
@@ -638,9 +688,11 @@ async function init() {
     link.rel = 'noopener noreferrer';
     $('#socials').append(link);
   }
-  createFilters();
   drawIcons(document);
   updateNav();
+  $('#brand-link').addEventListener('click', () => {
+    if (!location.hash || location.hash === '#inicio') updateNav();
+  });
   try {
     if (store.catalogEndpoint) {
       let current;
@@ -665,15 +717,33 @@ async function init() {
     $('#catalog-status').hidden = false;
     return;
   }
-  const featured = products.get(store.featured) || [...products.values()][0];
-  if (featured) {
+  const allProducts = [...products.values()];
+  const inStockHero = allProducts.filter(p => p.state === 'Disponible' && Number.isInteger(p.stock) && p.stock > 0 && p.image);
+  const availableHero = allProducts.filter(p => p.state === 'Disponible' && p.image);
+  const heroPool = inStockHero.length ? inStockHero : (availableHero.length ? availableHero : allProducts.filter(p => p.image));
+  if (heroPool.length) {
     const heroImage = $('#hero-image');
-    setPhoto(heroImage, store.heroImage || featured.image);
-    heroImage.alt = featured.name;
-    $('#hero-detail').addEventListener('click', () => openProduct(featured));
+    const featuredIndex = heroPool.findIndex(p => p.id === store.featured);
+    let heroIndex = featuredIndex >= 0 ? featuredIndex : 0;
+    const showHero = index => {
+      const item = heroPool[index];
+      setPhoto(heroImage, item.image);
+      heroImage.alt = item.name;
+    };
+    showHero(heroIndex);
+    $('#hero-detail').addEventListener('click', () => openProduct(heroPool[heroIndex]));
+    if (heroPool.length > 1) {
+      setInterval(() => {
+        if (!$('.hero').hidden && !document.hidden) {
+          heroIndex = (heroIndex + 1) % heroPool.length;
+          showHero(heroIndex);
+        }
+      }, 4500);
+    }
   } else {
     $('#hero-detail').hidden = true;
   }
+  createFilters();
   $('#sort').disabled = ![...products.values()].some(hasPrice);
   cart = readCart();
   updateCount();
