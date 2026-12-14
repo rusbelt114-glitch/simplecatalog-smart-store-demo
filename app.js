@@ -542,25 +542,6 @@ function updateNav() {
   if (active === 'buscar') search.focus();
 }
 
-function expandFrom(originEl, targetSelector) {
-  if (!originEl || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const rect = originEl.getBoundingClientRect();
-  const originX = rect.left + rect.width / 2;
-  const originY = rect.top + rect.height / 2;
-  requestAnimationFrame(() => {
-    const target = $(targetSelector);
-    if (!target || target.hidden || !target.animate) return;
-    const box = target.getBoundingClientRect();
-    const x = Math.max(0, Math.min(box.width, originX - box.left));
-    const y = Math.max(0, Math.min(box.height, originY - box.top));
-    const radius = Math.ceil(Math.hypot(Math.max(x, box.width - x), Math.max(y, box.height - y)));
-    target.animate([
-      { clipPath: `circle(18px at ${x}px ${y}px)`, opacity: 0.7, transform: 'scale(0.97)' },
-      { clipPath: `circle(${radius}px at ${x}px ${y}px)`, opacity: 1, transform: 'scale(1)' }
-    ], { duration: 340, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'both' });
-  });
-}
-
 function createFilters() {
   const dynamicCategories = [...new Set([
     ...store.categories,
@@ -576,7 +557,6 @@ function createFilters() {
     button.addEventListener('click', () => {
       category = name;
       renderCatalog();
-      expandFrom(button, '#products');
     });
     $('#filters').append(button);
     const quick = button.cloneNode(true);
@@ -588,12 +568,10 @@ function createFilters() {
       if (name === 'Todos') {
         if (location.hash && location.hash !== '#inicio') location.hash = '#inicio';
         else updateNav();
-        expandFrom(quick, 'main.shell');
         return;
       }
       location.hash = '#catalogo';
       renderCatalog();
-      expandFrom(quick, '#catalogo');
     });
     $('#quick-categories').append(quick);
   });
@@ -717,7 +695,6 @@ async function init() {
   updateNav();
   $('#brand-link').addEventListener('click', () => {
     if (!location.hash || location.hash === '#inicio') updateNav();
-    expandFrom($('#brand-link'), 'main.shell');
   });
   try {
     if (store.catalogEndpoint) {
