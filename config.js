@@ -3,7 +3,7 @@ const store = {
   logo: '',
   whatsapp: '584142633817',
   demo: false,
-  catalogEndpoint: 'https://script.google.com/macros/s/AKfycbzZxcI76ywSN4byAyTsGH3YYTAA89zKqcwQcwCPghMxUEVMrvrwywyonAZrch0KRvhAwg/exec',
+  catalogEndpoint: 'https://script.google.com/macros/s/AKfycbzZxcI76ywSN4byAyTsGH3YYTAA89zKqcwQcwCPghMxUEVMrvrwywyonAZrch0KRvhAwg/exec?view=catalog',
   featured: 'negra-contraste',
   heroImage: 'gorras/portada.webp',
   currency: 'USD',
