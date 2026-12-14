@@ -14,7 +14,7 @@ function backend() {
   ];
   const map = new Map([['SHEET_ID', 'book']]);
   const sessions = new Map();
-  const settings = { getProperty: key => map.get(key), setProperty: (key, value) => map.set(key, value) };
+  const settings = { getProperty: key => map.get(key), setProperty: (key, value) => map.set(key, value), deleteProperty: key => map.delete(key) };
   const session = '1'.repeat(64);
   const key = '2'.repeat(64);
   const table = rows => ({
@@ -25,7 +25,8 @@ function backend() {
       setValues: values => {
         assert.equal(values.length, count);
         values.forEach((data, index) => { rows[row - 1 + index] = [...data]; });
-      }
+      },
+      setNumberFormat: () => {}
     })
   });
   let locked = false;
@@ -52,7 +53,9 @@ function backend() {
         return { getSheetByName: name => table(name === 'Movimientos' ? ledger : products) };
       },
       flush() { assert.equal(locked, true); }
-    }
+    },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/test/exec' }) },
+    console: { log: () => {} }
   };
   const source = fs.readFileSync('apps-script/Code.gs', 'utf8');
   const context = vm.createContext(global);
@@ -62,11 +65,12 @@ function backend() {
   return { run, ledger };
 }
 
-test('solo una sesión autorizada puede reponer y confirmar', () => {
+test('permite acceso directo sin sesión o con sesión válida, y rechaza sesiones inválidas', () => {
   const { run, ledger } = backend();
   assert.throws(() => run('replenish("incorrecta", "negra", 2, "REP-123")'), /Inicia sesión/);
   run('logout(session)');
   assert.throws(() => run('adminData(session)'), /venció/);
+  assert.equal(run('adminData("").products.length'), 3);
   assert.equal(ledger.length, 1);
 });
 
@@ -110,4 +114,16 @@ test('el catálogo comparte una instantánea y repone invalidando la caché', ()
   assert.equal(run('publicSnapshot_().products[0].stock'), null);
   run('replenish(session, "negra", 2, "REP-01234567-89ab-cdef-0123-456789abcdef")');
   assert.equal(run('publicSnapshot_().products[0].stock'), 2);
+});
+
+test('guarda productos, datos de pago y aprovisiona operadores adicionales', () => {
+  const { run } = backend();
+  run('saveProduct(session, {id:"negra", name:"Gorra negra", description:"Editada", cents:1850, state:"Disponible", gallery:["https://rusbelt114-glitch.github.io/simplecatalog-smart-store-demo/assets/gorras/36.webp"]})');
+  assert.equal(run('publicSnapshot_().products[0].cents'), 1850);
+  run('savePayment(session, {banco:"Banesco", telefono:"0414-0000000", documento:"V-00000000", titular:"Prueba", transferencia:"Cuenta prueba", qr:""})');
+  assert.equal(run('publicSnapshot_().payment.banco'), 'Banesco');
+  run('props_().setProperty("NEXT_OPERATOR", "ponce")');
+  run('provisionOperator_()');
+  assert.ok(run('props_().getProperty("ADMIN_ponce")'));
+  assert.equal(run('props_().getProperty("NEXT_OPERATOR")'), undefined);
 });
