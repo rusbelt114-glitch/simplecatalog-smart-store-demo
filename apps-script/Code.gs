@@ -282,6 +282,23 @@ function confirmSale(session, input) {
   }, true);
 }
 
+function requireOwner_() {
+  const owner = String(props_().getProperty('OWNER_EMAIL') || '').trim().toLowerCase();
+  const active = Session.getActiveUser().getEmail().toLowerCase();
+  const effective = Session.getEffectiveUser().getEmail().toLowerCase();
+  if (!owner || active !== owner || effective !== owner) throw new Error('Función reservada al propietario.');
+}
+
+function initializeTony77() {
+  requireOwner_();
+  initializeTony77_();
+}
+
+function provisionOperator() {
+  requireOwner_();
+  provisionOperator_();
+}
+
 function initializeTony77_() {
   const settings = props_();
   const keys = ['SHEET_ID', 'FOLDER_ID', 'BACKUP_FOLDER_ID'];
